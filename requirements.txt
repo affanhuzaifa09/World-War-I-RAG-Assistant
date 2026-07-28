@@ -15,3 +15,8 @@ tqdm
 unstructured
 
 pypdf
+
+requests
+ddgs
+langchain-experimental
+tiktoken
