@@ -1,12 +1,10 @@
 import streamlit as st
 
+from src.evaluation.metrics import format_metrics
 from src.generation.rag_chain import ask_question
-from src.retrieval.retriever import load_retriever
+from src.retrieval.retriever import load_vector_store
 
 
-# ----------------------------
-# Page Configuration
-# ----------------------------
 st.set_page_config(
     page_title="World War I Research Assistant",
     page_icon="📚",
@@ -18,27 +16,19 @@ st.write(
     "Ask questions about World War I using Retrieval-Augmented Generation (RAG)."
 )
 
-# ----------------------------
-# Load Retriever Once
-# ----------------------------
+
 @st.cache_resource
-def get_retriever():
-    return load_retriever()
+def get_vector_store():
+    return load_vector_store()
 
 
-retriever = get_retriever()
+vector_store = get_vector_store()
 
 
-# ----------------------------
-# Session State
-# ----------------------------
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
 
-# ----------------------------
-# Display Previous Chat
-# ----------------------------
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
@@ -57,23 +47,25 @@ for message in st.session_state.messages:
 
                 for source in sources:
 
-                    chapter = source["chapter"]
-                    file = source["source"]
+                    name = source["source_name"]
+                    file = source["metadata"].get("source", "")
 
-                    if chapter not in seen:
-                        st.markdown(f"- **{chapter}** ({file})")
-                        seen.add(chapter)
+                    if name not in seen:
+                        st.markdown(f"- **{name}** ({file})")
+                        seen.add(name)
 
 
-# ----------------------------
-# Chat Input
-# ----------------------------
 question = st.chat_input("Ask a question about World War I...")
 
 
 if question:
 
-    # Store User Message
+    chat_history = [
+        {"role": m["role"], "content": m["content"]}
+        for m in st.session_state.messages
+        if m["role"] in ("user", "assistant")
+    ]
+
     st.session_state.messages.append(
         {
             "role": "user",
@@ -84,12 +76,11 @@ if question:
     with st.chat_message("user"):
         st.markdown(question)
 
-    # Assistant Response
     with st.chat_message("assistant"):
 
         with st.spinner("Searching documents and generating answer..."):
 
-            answer, documents = ask_question(question, retriever)
+            answer, retrieved_documents, metrics = ask_question(question, vector_store, chat_history)
 
         st.markdown(answer)
 
@@ -98,25 +89,27 @@ if question:
         unique_sources = []
         seen = set()
 
-        for document in documents:
+        for document in retrieved_documents:
 
-            chapter = document.metadata["chapter"]
-            source = document.metadata["source"]
+            name = document.source_name
+            file = document.metadata.get("source", "")
 
-            if chapter not in seen:
+            if name not in seen:
 
-                seen.add(chapter)
+                seen.add(name)
 
                 unique_sources.append(
                     {
-                        "chapter": chapter,
-                        "source": source
+                        "source_name": name,
+                        "metadata": document.metadata
                     }
                 )
 
-                st.markdown(f"- **{chapter}** ({source})")
+                st.markdown(f"- **{name}** ({file})")
 
-    # Store Assistant Message
+        with st.expander("📊 Retrieval Metrics"):
+            st.text(format_metrics(metrics))
+
     st.session_state.messages.append(
         {
             "role": "assistant",
