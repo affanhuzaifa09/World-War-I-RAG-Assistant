@@ -17,12 +17,77 @@ st.write(
 )
 
 
+SOURCE_LABELS = {
+    "Local Documents": "local",
+    "Trusted Websites": "web",
+    "Historical Books": "book",
+    "Newspaper Archives": "newspaper",
+    "Hybrid Research": "hybrid",
+}
+
+CHUNK_STRATEGIES = ["recursive", "sentence", "semantic", "token"]
+
+
+st.sidebar.header("⚙️ Configuration")
+
+source_label = st.sidebar.radio("Knowledge Source", list(SOURCE_LABELS.keys()))
+source = SOURCE_LABELS[source_label]
+
+uses_local_index = source in ("local", "hybrid")
+
+chunk_strategy = st.sidebar.selectbox(
+    "Chunk Strategy",
+    CHUNK_STRATEGIES,
+    disabled=not uses_local_index,
+    help="Only 'recursive' has a built vector store today - selecting another will fall back automatically.",
+)
+
+search_type = st.sidebar.selectbox(
+    "Search Type",
+    ["mmr", "similarity"],
+    disabled=not uses_local_index,
+)
+
+auto_k = st.sidebar.checkbox("Auto k (dynamic)", value=True, disabled=not uses_local_index)
+k_override = None
+if not auto_k and uses_local_index:
+    k_override = st.sidebar.slider("Top-k", min_value=1, max_value=15, value=5)
+
+temperature = st.sidebar.slider("Temperature", min_value=0.0, max_value=1.0, value=0.0, step=0.1)
+
+st.sidebar.divider()
+
+if st.sidebar.button("🔄 Reset Chat"):
+    st.session_state.messages = []
+    st.rerun()
+
+if st.session_state.get("messages"):
+    export_text = "\n\n".join(
+        f"{message['role'].upper()}: {message['content']}"
+        for message in st.session_state.messages
+    )
+    st.sidebar.download_button(
+        "⬇️ Export Chat",
+        data=export_text,
+        file_name="wwi_chat_export.txt",
+        mime="text/plain",
+    )
+
+
 @st.cache_resource
-def get_vector_store():
-    return load_vector_store()
+def get_vector_store(strategy: str):
+    return load_vector_store(strategy)
 
 
-vector_store = get_vector_store()
+try:
+    vector_store = get_vector_store(chunk_strategy)
+except Exception:
+    st.sidebar.warning(
+        f"No built vector store found for '{chunk_strategy}'. "
+        f"Falling back to 'recursive'. Build others with "
+        f"`python -m src.embedding.vector_store`."
+    )
+    vector_store = get_vector_store("recursive")
 
 
 if "messages" not in st.session_state:
@@ -45,13 +110,13 @@ for message in st.session_state.messages:
 
                 seen = set()
 
-                for source in sources:
+                for source_info in sources:
 
-                    name = source["source_name"]
-                    file = source["metadata"].get("source", "")
+                    name = source_info["source_name"]
+                    source_type = source_info.get("source_type", "")
 
                     if name not in seen:
-                        st.markdown(f"- **{name}** ({file})")
+                        st.markdown(f"- **{name}** ({source_type})")
                         seen.add(name)
 
 
@@ -78,9 +143,17 @@ if question:
 
     with st.chat_message("assistant"):
 
-        with st.spinner("Searching documents and generating answer..."):
+        with st.spinner(f"Searching {source_label.lower()} and generating answer..."):
 
-            answer, retrieved_documents, metrics = ask_question(question, vector_store, chat_history)
+            answer, retrieved_documents, metrics = ask_question(
+                question,
+                vector_store,
+                chat_history,
+                source=source,
+                search_type=search_type,
+                temperature=temperature,
+                k_override=k_override,
+            )
 
         st.markdown(answer)
 
@@ -92,7 +165,7 @@ if question:
         for document in retrieved_documents:
 
             name = document.source_name
-            file = document.metadata.get("source", "")
+            source_type = document.source_type
 
             if name not in seen:
 
@@ -101,11 +174,15 @@ if question:
                 unique_sources.append(
                     {
                         "source_name": name,
-                        "metadata": document.metadata
+                        "source_type": source_type,
+                        "source_url": document.source_url,
                     }
                 )
 
-                st.markdown(f"- **{name}** ({file})")
+                if document.source_url:
+                    st.markdown(f"- **{name}** ({source_type}) — [link]({document.source_url})")
+                else:
+                    st.markdown(f"- **{name}** ({source_type})")
 
         with st.expander("📊 Retrieval Metrics"):
             st.text(format_metrics(metrics))
