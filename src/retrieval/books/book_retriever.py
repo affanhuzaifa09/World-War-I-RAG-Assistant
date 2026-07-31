@@ -84,7 +84,7 @@ def get_book_documents(
         retrieved_documents.append(
             RetrievedDocument(
                 content=content,
-                source_type="book",
+                source_type="primary_source",   # was "book"
                 source_name=title,
                 source_url=text_url,
                 score=None,

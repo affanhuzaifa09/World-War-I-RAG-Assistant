@@ -158,3 +158,17 @@ if __name__ == "__main__":
 
     for index, document in enumerate(partial_documents, start=1):
         print(f"{index}. [{document.source_type}] {document.source_name}")
+
+
+def _wikipedia(question: str, vector_store=None, **kwargs) -> List[RetrievedDocument]:
+    from src.retrieval.wikipedia.wikipedia_retriever import get_wikipedia_documents
+    return get_wikipedia_documents(question)
+
+
+SOURCE_RETRIEVERS = {
+    "local": _local,
+    "web": _web,
+    "book": _book,
+    "newspaper": _newspaper,
+    "wikipedia": _wikipedia,
+}

@@ -15,6 +15,10 @@ Follow these rules strictly:
 5. When you state a fact, reference which source it came from, using the
    source labels shown in the Context (for example: "According to Chapter 4...").
 6. Do not invent sources, dates, or names that are not present in the Context.
+7. When both Wikipedia and Primary Source evidence are present, briefly
+   distinguish them (for example: "According to Wikipedia... A primary
+   source account describes..."). When only one source type is present,
+   answer naturally without forcing an unnecessary comparison.
 """
 
 
@@ -24,15 +28,16 @@ def format_context(documents: List[RetrievedDocument]) -> str:
     can cite sources by name.
 
     Each chunk is prefixed with its source label. This works identically
-    for local, web, book, or newspaper documents because it only depends
-    on the RetrievedDocument contract, never on which retriever produced it.
+    for local, web, primary source, newspaper, or Wikipedia documents
+    because it only depends on the RetrievedDocument contract, never on
+    which retriever produced it.
     """
 
     formatted_chunks = []
 
     for document in documents:
         formatted_chunks.append(
-            f"[Source: {document.source_name}]\n{document.content}"
+            f"[Source: {document.source_name} ({document.source_type})]\n{document.content}"
         )
 
     return "\n\n".join(formatted_chunks)

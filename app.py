@@ -19,8 +19,9 @@ st.write(
 
 SOURCE_LABELS = {
     "Local Documents": "local",
+    "Wikipedia": "wikipedia",
+    "Primary Sources": "book",
     "Trusted Websites": "web",
-    "Historical Books": "book",
     "Newspaper Archives": "newspaper",
     "Hybrid Research": "hybrid",
 }
@@ -106,7 +107,7 @@ for message in st.session_state.messages:
 
             if sources:
 
-                st.markdown("**📚 Sources**")
+                st.markdown("**📚 Sources Used**")
 
                 seen = set()
 
@@ -157,7 +158,7 @@ if question:
 
         st.markdown(answer)
 
-        st.markdown("**📚 Sources**")
+        st.markdown("**📚 Sources Used**")
 
         unique_sources = []
         seen = set()
@@ -165,7 +166,7 @@ if question:
         for document in retrieved_documents:
 
             name = document.source_name
-            source_type = document.source_type
+            doc_source_type = document.source_type
 
             if name not in seen:
 
@@ -174,15 +175,15 @@ if question:
                 unique_sources.append(
                     {
                         "source_name": name,
-                        "source_type": source_type,
+                        "source_type": doc_source_type,
                         "source_url": document.source_url,
                     }
                 )
 
                 if document.source_url:
-                    st.markdown(f"- **{name}** ({source_type}) — [link]({document.source_url})")
+                    st.markdown(f"- **{name}** ({doc_source_type}) — [link]({document.source_url})")
                 else:
-                    st.markdown(f"- **{name}** ({source_type})")
+                    st.markdown(f"- **{name}** ({doc_source_type})")
 
         with st.expander("📊 Retrieval Metrics"):
             st.text(format_metrics(metrics))
